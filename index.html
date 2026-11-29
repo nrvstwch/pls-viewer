@@ -139,7 +139,7 @@ main{display:grid;gap:12px;padding:0 16px 24px}
     <div class="list-head" id="listHead"></div>
     <div id="rows"></div>
     <button class="add-btn" id="addBtn">+ Add PLS</button>
-    <p class="hint">0° is top dead centre, angles run clockwise. If the end angle is smaller than the start (e.g. 300 → 30) the switch wraps past 0°. Drag on the dial or use the slider to see what's on at any angle.</p>
+    <p class="hint">0° is top dead centre, angles run clockwise. If the end angle is smaller than the start (e.g. 300 → 30) the switch wraps past 0°. Tap a ring to identify it. Drag the outer degree scale (or the centre), or use the slider, to see what's on at any angle.</p>
   </section>
 </main>
 
@@ -197,12 +197,14 @@ function viewGroups(){return state.active===ALL?state.groups:[groupById(state.ac
 
 /* ---------- dial ---------- */
 const R_OUT=158,R_IN=54;
+let lastLanes=[],lastLaneW=26;
 function drawDial(){
   const a=state.angle;
   const lanes=[];
   viewGroups().forEach((g,gi)=>g.items.forEach(it=>{if(it.visible)lanes.push({it,gi});}));
   const n=lanes.length;
   const laneW=n?Math.min(26,(R_OUT-R_IN)/n):26;
+  lastLanes=lanes;lastLaneW=laneW;
   let out='';
   // dial face + ticks
   out+=`<circle cx="${C}" cy="${C}" r="${R_OUT+10}" fill="none" stroke="var(--line)"/>`;
@@ -272,8 +274,16 @@ function angleFromEvent(ev){
 }
 dial.addEventListener('pointerdown',ev=>{
   stopPlay();
-  const id=ev.target.dataset&&ev.target.dataset.id;
-  if(id){select(id===selectedId?null:id,false);return;} // tapping a ring only selects it; angle stays put
+  // Anywhere in the ring band (lit or not) only selects that ring's PLS; the angle stays put.
+  // Dragging to change the angle works on the outer degree scale / pointer knob and the centre.
+  const rect=dial.getBoundingClientRect();
+  const dx=(ev.clientX-rect.left)/rect.width*400-C,dy=(ev.clientY-rect.top)/rect.height*400-C;
+  const rad=Math.hypot(dx,dy);
+  if(rad>=R_IN&&rad<=R_OUT){
+    const L=lastLanes[Math.floor((R_OUT-rad)/lastLaneW)];
+    if(L)select(L.it.id===selectedId?null:L.it.id,false);
+    return;
+  }
   dragging=true;dial.setPointerCapture(ev.pointerId);setAngle(angleFromEvent(ev));
 });
 dial.addEventListener('pointermove',ev=>{if(dragging)setAngle(angleFromEvent(ev));});
