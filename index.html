@@ -272,7 +272,7 @@ function angleFromEvent(ev){
 dial.addEventListener('pointerdown',ev=>{
   stopPlay();
   const id=ev.target.dataset&&ev.target.dataset.id;
-  if(id){select(id===selectedId?null:id,true);}
+  if(id){select(id===selectedId?null:id,true);return;} // tapping a ring only selects it; angle stays put
   dragging=true;dial.setPointerCapture(ev.pointerId);setAngle(angleFromEvent(ev));
 });
 dial.addEventListener('pointermove',ev=>{if(dragging)setAngle(angleFromEvent(ev));});
