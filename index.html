@@ -67,6 +67,7 @@ main{display:grid;gap:12px;padding:0 16px 24px}
 #play{width:auto;padding:0 12px}
 .active-at{margin-top:10px;font-size:13px;color:var(--muted);min-height:26px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .chip{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:var(--input);color:var(--ink);border:1px solid var(--line)}
+.chip.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent);font-weight:600}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--c);flex:none}
 
 /* list */
@@ -251,7 +252,7 @@ function drawDial(){
 const trim=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s;
 function drawActive(lanes){
   const on=lanes.filter(L=>isOn(L.it,state.angle));
-  $('#activeAt').innerHTML=`<span>ON at ${state.angle}°:</span>`+(on.length?on.map(L=>`<span class="chip" style="--c:${L.it.color}"><span class="dot"></span>${esc(L.it.name||'Unnamed')}</span>`).join(''):'<span>nothing</span>');
+  $('#activeAt').innerHTML=`<span>ON at ${state.angle}°:</span>`+(on.length?on.map(L=>`<span class="chip${L.it.id===selectedId?' sel':''}" style="--c:${L.it.color}"><span class="dot"></span>${esc(L.it.name||'Unnamed')}</span>`).join(''):'<span>nothing</span>');
 }
 function markRowsOn(){
   document.querySelectorAll('.row').forEach(row=>{
@@ -272,7 +273,7 @@ function angleFromEvent(ev){
 dial.addEventListener('pointerdown',ev=>{
   stopPlay();
   const id=ev.target.dataset&&ev.target.dataset.id;
-  if(id){select(id===selectedId?null:id,true);return;} // tapping a ring only selects it; angle stays put
+  if(id){select(id===selectedId?null:id,false);return;} // tapping a ring only selects it; angle stays put
   dragging=true;dial.setPointerCapture(ev.pointerId);setAngle(angleFromEvent(ev));
 });
 dial.addEventListener('pointermove',ev=>{if(dragging)setAngle(angleFromEvent(ev));});
