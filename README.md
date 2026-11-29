@@ -14,7 +14,7 @@ A small, mobile-friendly web app for visualising **Programmable Limit Switch (PL
 - A **pointer** (drag the dial, slider, ±1° buttons, or ▶ to sweep) shows which PLS are ON at a given crank angle.
 - **SPM** (strokes per minute, 5–50) sets the ▶ play speed and is used for leadtime.
 - **Leadtime** (per-tab toggle next to *Delete tab*): adds `On lead ms` and `Off lead ms` fields to each PLS. On lead turns the PLS on that many ms before its start angle; off lead turns it off that many ms before its end angle (shown on the dial as a dark, pulsing "negated" zone at the end of the arc; row badge shows a dark OFF while in it). Degrees = `ms × SPM × 360 / 60000` (500 ms at 20 SPM = 60°), capped so on-time never exceeds 360°. Shown on the dial as a glowing, sparkling zone before the arc; rows/chips show `LEAD` while in it. Lead values are kept but ignored when the toggle is off.
-- **Light / dark toggle** (moon/sun button in the header). Follows the device setting until toggled; the choice is saved under localStorage key `pls-timing-theme` and applied via `data-theme` on `<html>`. Pointer and selection rails are black in light mode, blue in dark (`--pointer`, `--rail` tokens).
+- **Light / dark toggle** (moon/sun button in the header). Follows the device setting until toggled; the choice is saved under localStorage key `pls-timing-theme` and applied via `data-theme` on `<html>`. Pointer and selection rails are black in light mode, white in dark (`--pointer`, `--rail` tokens).
 - Data is saved automatically in the browser (`localStorage`). **Export / Import** moves data between devices as a JSON file.
 
 ## Angle conventions
