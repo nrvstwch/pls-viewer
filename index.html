@@ -98,7 +98,15 @@ main{display:grid;gap:12px;padding:0 16px 24px}
 .spm input[type=number]{width:64px;border:1px solid var(--line);background:var(--input);border-radius:8px;padding:7px 8px;text-align:center}
 .active-at{margin-top:10px;font-size:13px;color:var(--muted);min-height:26px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .chip{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:var(--input);color:var(--ink);border:1px solid var(--line)}
-.chip.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent);font-weight:600}
+/* OFF: faded, dashed outline, hollow dot */
+.chip.off{background:transparent;color:var(--muted);border-style:dashed;opacity:.6}
+.chip.off .dot{background:transparent;box-shadow:inset 0 0 0 2px var(--c)}
+/* ON: solid green fill + glowing dot */
+.chip.on{background:color-mix(in srgb,var(--on) 24%,var(--card));border-color:var(--on);font-weight:600}
+.chip.on .dot{box-shadow:0 0 0 2px color-mix(in srgb,var(--c) 35%,transparent),0 0 6px var(--c)}
+/* SELECTED: blue ring set off by a gap, works on top of ON or OFF */
+.chip.sel{outline:2.5px solid var(--accent);outline-offset:2px;opacity:1}
+.chip.sel::before{content:"▸";color:var(--accent);font-weight:700;margin-right:-2px}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--c);flex:none}
 
 /* list */
@@ -131,7 +139,7 @@ main{display:grid;gap:12px;padding:0 16px 24px}
 .x .state.lead{background:var(--lead)!important;color:#fff}
 .lead-btn{border:1px solid var(--line);background:var(--input);border-radius:999px;padding:5px 11px;font-size:13px;flex:none}
 .lead-btn[aria-pressed="true"]{background:var(--lead);border-color:var(--lead);color:#fff}
-.chip.lead{border-color:var(--lead)}
+.chip.on.lead{border-color:var(--lead);background:color-mix(in srgb,var(--lead) 22%,var(--card))}
 .chip .tag{font-size:10px;font-weight:700;color:var(--lead)}
 .grip{grid-area:g;align-self:stretch;display:grid;place-items:center;cursor:grab;touch-action:none;color:var(--muted);
   border-radius:6px;margin:-4px 0 -4px -4px;user-select:none;-webkit-user-select:none}
@@ -387,8 +395,8 @@ function drawDial(){
 }
 const trim=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s;
 function drawActive(lanes){
-  const on=lanes.filter(L=>isOn(L.it,state.angle));
-  $('#activeAt').innerHTML=`<span>ON at ${state.angle}°:</span>`+(on.length?on.map(L=>{const lead=inLead(L.it,state.angle);return `<span class="chip${L.it.id===selectedId?' sel':''}${lead?' lead':''}" style="--c:${L.it.color}"><span class="dot"></span>${esc(L.it.name||'Unnamed')}${lead?'<span class="tag">LEAD</span>':''}</span>`;}).join(''):'<span>nothing</span>');
+  // every PLS on the dial gets a chip; ON ones are lit (filled), the selected one gets an accent ring
+  $('#activeAt').innerHTML=`<span>ON at ${state.angle}°:</span>`+(lanes.length?lanes.map(L=>{const on=isOn(L.it,state.angle),lead=on&&inLead(L.it,state.angle),sel=L.it.id===selectedId;return `<span class="chip ${on?'on':'off'}${sel?' sel':''}${lead?' lead':''}" style="--c:${L.it.color}" title="${on?(lead?'ON (lead)':'ON'):'OFF'}${sel?' · selected':''}"><span class="dot"></span>${esc(L.it.name||'Unnamed')}${lead?'<span class="tag">LEAD</span>':''}</span>`;}).join(''):'<span>nothing</span>');
 }
 function markRowsOn(){
   document.querySelectorAll('.row').forEach(row=>{
