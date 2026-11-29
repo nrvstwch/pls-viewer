@@ -57,7 +57,7 @@ main{display:grid;gap:12px;padding:0 16px 24px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
 
 /* dial */
-#dial{display:block;width:100%;max-width:520px;margin:0 auto;touch-action:none;user-select:none;-webkit-user-select:none}
+#dial{display:block;width:100%;max-width:520px;margin:0 auto;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #dial text{fill:var(--muted);font-size:11px;text-anchor:middle;dominant-baseline:central}
 #dial .big{fill:var(--ink);font-size:30px;font-weight:600}
 #dial .sel{fill:var(--ink);font-size:11px}
@@ -175,7 +175,7 @@ main{display:grid;gap:12px;padding:0 16px 24px}
     <div class="list-head" id="listHead"></div>
     <div id="rows"></div>
     <button class="add-btn" id="addBtn">+ Add PLS</button>
-    <p class="hint">0° is top dead centre, angles run clockwise. If the end angle is smaller than the start (e.g. 300 → 30) the switch wraps past 0°. Tap a ring to identify it. <b>Leadtime</b> turns a PLS on early by that many ms at the current SPM (e.g. 500 ms at 20 SPM = 60° early) and shows as a glowing zone before the ring. Drag the outer degree scale (or the centre), or use the slider, to see what's on at any angle.</p>
+    <p class="hint">0° is top dead centre, angles run clockwise. If the end angle is smaller than the start (e.g. 300 → 30) the switch wraps past 0°. Tap a ring to identify it. <b>Leadtime</b> turns a PLS on early by that many ms at the current SPM (e.g. 500 ms at 20 SPM = 60° early) and shows as a glowing zone before the ring. Drag the outer degree scale, or use the slider, to see what's on at any angle.</p>
   </section>
 </main>
 
@@ -260,7 +260,7 @@ function drawDial(){
   const n=lanes.length;
   const laneW=n?Math.min(26,(R_OUT-R_IN)/n):26;
   lastLanes=lanes;lastLaneW=laneW;
-  let out='',defs='<filter id="leadBlur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3"/></filter>';
+  let out='',defs='<filter id="leadBlur" filterUnits="userSpaceOnUse" x="0" y="0" width="400" height="400"><feGaussianBlur stdDeviation="3"/></filter>';
   // dial face + ticks
   out+=`<circle cx="${C}" cy="${C}" r="${R_OUT+10}" fill="none" stroke="var(--line)"/>`;
   for(let d=0;d<360;d+=5){
@@ -347,23 +347,52 @@ function angleFromEvent(ev){
   const x=(ev.clientX-r.left)/r.width*400-C,y=(ev.clientY-r.top)/r.height*400-C;
   return norm(Math.round(Math.atan2(x,-y)*180/Math.PI));
 }
-dial.addEventListener('pointerdown',ev=>{
-  stopPlay();
-  // Anywhere in the ring band (lit or not) only selects that ring's PLS; the angle stays put.
-  // Dragging to change the angle works on the outer degree scale / pointer knob and the centre.
+/* Zones (in dial units, centre = 0):
+   - outer degree scale + pointer knob (r > R_OUT): press/drag sets the angle
+   - ring band (R_IN..R_OUT): tap selects that ring's PLS, never moves the angle
+   - everything else: does nothing, so a finger there scrolls the page normally */
+function dialRadius(ev){
   const rect=dial.getBoundingClientRect();
-  const dx=(ev.clientX-rect.left)/rect.width*400-C,dy=(ev.clientY-rect.top)/rect.height*400-C;
-  const rad=Math.hypot(dx,dy);
-  if(rad>=R_IN&&rad<=R_OUT){
-    const L=lastLanes[Math.floor((R_OUT-rad)/lastLaneW)];
-    if(L)select(L.it.id===selectedId?null:L.it.id,false);
-    return;
-  }
-  dragging=true;dial.setPointerCapture(ev.pointerId);setAngle(angleFromEvent(ev));
+  return Math.hypot((ev.clientX-rect.left)/rect.width*400-C,(ev.clientY-rect.top)/rect.height*400-C);
+}
+const inScale=rad=>rad>R_OUT+1&&rad<=205;
+function tapRing(rad){
+  if(rad<R_IN||rad>R_OUT)return;
+  const L=lastLanes[Math.floor((R_OUT-rad)/lastLaneW)];
+  if(L)select(L.it.id===selectedId?null:L.it.id,false);
+}
+function dialStart(ev){stopPlay();dragging=true;setAngle(angleFromEvent(ev));}
+function dialEnd(){if(dragging){dragging=false;save();}}
+
+// Touch: handled with touch events so we can block scrolling only when the finger starts on the scale.
+let touchTap=null;
+dial.addEventListener('touchstart',e=>{
+  if(e.touches.length!==1){touchTap=null;return;}
+  const t=e.touches[0],rad=dialRadius(t);
+  if(inScale(rad)){e.preventDefault();touchTap=null;dialStart(t);}
+  else touchTap={x:t.clientX,y:t.clientY,rad};
+},{passive:false});
+dial.addEventListener('touchmove',e=>{
+  const t=e.touches[0];
+  if(dragging){e.preventDefault();setAngle(angleFromEvent(t));return;}
+  if(touchTap&&Math.hypot(t.clientX-touchTap.x,t.clientY-touchTap.y)>10)touchTap=null; // it's a scroll
+},{passive:false});
+dial.addEventListener('touchend',e=>{
+  if(dragging){dialEnd();return;}
+  if(touchTap){e.preventDefault();tapRing(touchTap.rad);touchTap=null;}
+},{passive:false});
+dial.addEventListener('touchcancel',()=>{dialEnd();touchTap=null;});
+
+// Mouse / pen
+dial.addEventListener('pointerdown',ev=>{
+  if(ev.pointerType==='touch')return;
+  const rad=dialRadius(ev);
+  if(inScale(rad)){dial.setPointerCapture(ev.pointerId);dialStart(ev);}
+  else tapRing(rad);
 });
-dial.addEventListener('pointermove',ev=>{if(dragging)setAngle(angleFromEvent(ev));});
-dial.addEventListener('pointerup',()=>{dragging=false;save();});
-dial.addEventListener('pointercancel',()=>{dragging=false;});
+dial.addEventListener('pointermove',ev=>{if(dragging&&ev.pointerType!=='touch')setAngle(angleFromEvent(ev));});
+dial.addEventListener('pointerup',ev=>{if(ev.pointerType!=='touch')dialEnd();});
+dial.addEventListener('pointercancel',ev=>{if(ev.pointerType!=='touch')dialEnd();});
 
 function setAngle(a){state.angle=norm(Math.round(a));$('#angle').value=state.angle;drawDial();}
 $('#angle').addEventListener('input',e=>{stopPlay();setAngle(+e.target.value);});
