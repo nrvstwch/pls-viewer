@@ -8,7 +8,7 @@ A small, mobile-friendly web app for visualising **Programmable Limit Switch (PL
 
 - PLS entries are organised into **tabs** (groups), e.g. Tooling, Movement, System. Tabs can be added (**+ Tab**), renamed (tap the selected tab), deleted, and **dragged to reorder**. The **Everything** tab is always first and can't be renamed.
 - No browser `prompt`/`confirm`/`alert` pop-ups are used (some browsers and embedded views block them); confirmations use the in-page `ask()` dialog.
-- Each PLS has a **name, start angle, end angle, colour** and a **visible** toggle. Rows can be added and deleted.
+- Each PLS has a **name, start angle, end angle, colour** and a **visible** toggle. Rows can be added, deleted, and reordered by dragging the ⋮⋮ grip (within their own tab); ring order on the dial follows list order.
 - A circular **dial** shows every visible PLS as an arc on its own concentric ring (outermost = first in the list), so overlapping PLS never hide each other.
 - The **Everything** tab shows all groups on one dial, separated by dashed rings.
 - A **pointer** (drag the dial, slider, ±1° buttons, or ▶ to sweep) shows which PLS are ON at a given crank angle.
