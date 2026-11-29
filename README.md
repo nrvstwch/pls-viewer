@@ -12,6 +12,8 @@ A small, mobile-friendly web app for visualising **Programmable Limit Switch (PL
 - A circular **dial** shows every visible PLS as an arc on its own concentric ring (outermost = first in the list), so overlapping PLS never hide each other.
 - The **Everything** tab shows all groups on one dial, separated by dashed rings.
 - A **pointer** (drag the dial, slider, ±1° buttons, or ▶ to sweep) shows which PLS are ON at a given crank angle.
+- **SPM** (strokes per minute, 5–50) sets the ▶ play speed and is used for leadtime.
+- **Leadtime** (per-tab toggle next to *Delete tab*): adds a `Lead ms` field to each PLS. The PLS turns on that many ms before its start angle. Degrees = `ms × SPM × 360 / 60000` (500 ms at 20 SPM = 60°), capped so on-time never exceeds 360°. Shown on the dial as a glowing, sparkling zone before the arc; rows/chips show `LEAD` while in it. Lead values are kept but ignored when the toggle is off.
 - Data is saved automatically in the browser (`localStorage`). **Export / Import** moves data between devices as a JSON file.
 
 ## Angle conventions
@@ -28,8 +30,8 @@ Inside the `<script>`:
 
 | Section | Purpose |
 |---|---|
-| `state` / `sample()` / `load()` / `save()` | Data model: `{ groups: [{ id, name, items: [{ id, name, start, end, visible, color }] }], active, angle }`. `active` is a group id or `'__all__'` for Everything. Stored under localStorage key `pls-timing-v1`. |
-| `span()`, `isOn()`, `pt()`, `arcD()` | Angle math and SVG arc path generation. |
+| `state` / `sample()` / `load()` / `save()` | Data model: `{ groups: [{ id, name, leadOn, items: [{ id, name, start, end, lead, visible, color }] }], active, angle, spm }`. `active` is a group id or `'__all__'` for Everything. Stored under localStorage key `pls-timing-v1`. |
+| `span()`, `leadOf()`, `isOn()`, `inLead()`, `pt()`, `arcD()` | Angle/leadtime math and SVG arc path generation. |
 | `drawDial()` | Renders the SVG dial (ticks, rings, arcs, pointer, centre read-out). |
 | `drawTabs()`, `drawList()`, `rowHTML()` | Render the tab bar and the PLS rows. |
 | Event handlers | Delegated listeners on `#tabs`, `#rows`, `#listHead`, plus dial pointer dragging and play/pause. |

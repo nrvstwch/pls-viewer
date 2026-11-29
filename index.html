@@ -10,12 +10,12 @@
 <style>
 :root{
   --bg:#f4f5f7; --card:#ffffff; --ink:#1b1f24; --muted:#6b7480; --line:#dde1e6;
-  --track:#eceff2; --accent:#2f6fde; --danger:#d64545; --on:#1f9d55; --input:#f7f8fa;
+  --track:#eceff2; --accent:#2f6fde; --danger:#d64545; --on:#1f9d55; --input:#f7f8fa; --lead:#7c3aed;
 }
 @media (prefers-color-scheme: dark){
   :root{
     --bg:#14171c; --card:#1d2128; --ink:#e8ebef; --muted:#8c96a3; --line:#2e343d;
-    --track:#262b33; --accent:#5b93f5; --danger:#f06a6a; --on:#3ccf7d; --input:#252a32;
+    --track:#262b33; --accent:#5b93f5; --danger:#f06a6a; --on:#3ccf7d; --input:#252a32; --lead:#a78bfa;
   }
 }
 *{box-sizing:border-box}
@@ -61,10 +61,25 @@ main{display:grid;gap:12px;padding:0 16px 24px}
 #dial text{fill:var(--muted);font-size:11px;text-anchor:middle;dominant-baseline:central}
 #dial .big{fill:var(--ink);font-size:30px;font-weight:600}
 #dial .sel{fill:var(--ink);font-size:11px}
+#dial .leadtxt{fill:var(--lead);font-size:10.5px;font-weight:600}
+/* leadtime zone */
+.lead-glow{animation:leadPulse 1.8s ease-in-out infinite;opacity:.35}
+.lead-zone.lit .lead-glow{animation-duration:.9s}
+.lead-spark{animation:leadFlow 1s linear infinite;opacity:.9}
+.lead-spark.b{animation-duration:1.6s;opacity:.6}
+@keyframes leadPulse{0%,100%{opacity:.2}50%{opacity:.7}}
+@keyframes leadFlow{from{stroke-dashoffset:0}to{stroke-dashoffset:-9.01}}
+.lead-spark.b{animation-name:leadFlowB}
+@keyframes leadFlowB{from{stroke-dashoffset:0}to{stroke-dashoffset:-6.51}}
+@media (prefers-reduced-motion:reduce){.lead-glow,.lead-spark{animation:none}}
 .scrub{display:flex;align-items:center;gap:8px;margin-top:6px}
 .scrub input[type=range]{flex:1;accent-color:var(--accent)}
 .step{width:38px;height:36px;border:1px solid var(--line);background:var(--input);border-radius:8px}
 #play{width:auto;padding:0 12px}
+.spm{display:flex;align-items:center;gap:8px;margin-top:8px}
+.spm label{font-size:13px;font-weight:600;color:var(--muted);width:38px;text-align:center}
+.spm input[type=range]{flex:1;accent-color:var(--lead)}
+.spm input[type=number]{width:64px;border:1px solid var(--line);background:var(--input);border-radius:8px;padding:7px 8px;text-align:center}
 .active-at{margin-top:10px;font-size:13px;color:var(--muted);min-height:26px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .chip{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:var(--input);color:var(--ink);border:1px solid var(--line)}
 .chip.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent);font-weight:600}
@@ -85,6 +100,21 @@ main{display:grid;gap:12px;padding:0 16px 24px}
 @media (min-width:560px){
   .row{grid-template-columns:30px minmax(120px,1fr) 78px 78px 64px 40px 40px;grid-template-areas:"c n s e x v d"}
 }
+.row.has-lead{grid-template-areas:"c n n v d" "c s e x x" "c l l l l"}
+@media (min-width:560px){
+  .row.has-lead{grid-template-columns:30px minmax(110px,1fr) 70px 70px 120px 64px 40px 40px;grid-template-areas:"c n s e l x v d"}
+}
+.l{grid-area:l}
+.lead-wrap{display:flex;align-items:center;gap:8px}
+.lead-wrap input{max-width:110px}
+.leaddeg{font-size:12px;color:var(--lead);font-weight:600;white-space:nowrap}
+@media (min-width:560px){ .lead-wrap{flex-direction:column;align-items:stretch;gap:1px} .leaddeg{font-size:10.5px} }
+.row.has-lead .l input{border-color:color-mix(in srgb,var(--lead) 45%,var(--line))}
+.x .state.lead{background:var(--lead)!important;color:#fff}
+.lead-btn{border:1px solid var(--line);background:var(--input);border-radius:999px;padding:5px 11px;font-size:13px;flex:none}
+.lead-btn[aria-pressed="true"]{background:var(--lead);border-color:var(--lead);color:#fff}
+.chip.lead{border-color:var(--lead)}
+.chip .tag{font-size:10px;font-weight:700;color:var(--lead)}
 .row.off-vis{opacity:.5}
 .row.on{box-shadow:inset 0 0 0 1px var(--on)}
 .row.selected{outline:2px solid var(--accent);outline-offset:1px}
@@ -102,7 +132,8 @@ main{display:grid;gap:12px;padding:0 16px 24px}
 .v[aria-pressed="false"]{color:var(--muted)}
 .d:hover,.d:focus-visible{color:var(--danger);border-color:var(--danger)}
 .add-btn{width:100%;padding:11px;border:1px dashed var(--accent);color:var(--accent);background:none;border-radius:10px;font-weight:600;margin-top:4px}
-.danger-link{background:none;border:none;color:var(--danger);font-size:13px;padding:6px}
+.danger-link{background:none;border:none;color:var(--danger);font-size:13px;padding:6px;white-space:nowrap;flex:none}
+.list-head input{min-width:0}
 .hint{font-size:12px;color:var(--muted);margin:10px 4px 0}
 </style>
 </head>
@@ -132,6 +163,11 @@ main{display:grid;gap:12px;padding:0 16px 24px}
       <button class="step" id="plus" aria-label="Forward 1 degree">+</button>
       <button class="step" id="play" aria-label="Play press cycle">▶</button>
     </div>
+    <div class="spm">
+      <label for="spm">SPM</label>
+      <input type="range" id="spm" min="5" max="50" step="1" aria-label="Strokes per minute">
+      <input type="number" id="spmNum" min="5" max="50" step="1" inputmode="numeric" aria-label="Strokes per minute value">
+    </div>
     <div class="active-at" id="activeAt"></div>
   </section>
 
@@ -139,7 +175,7 @@ main{display:grid;gap:12px;padding:0 16px 24px}
     <div class="list-head" id="listHead"></div>
     <div id="rows"></div>
     <button class="add-btn" id="addBtn">+ Add PLS</button>
-    <p class="hint">0° is top dead centre, angles run clockwise. If the end angle is smaller than the start (e.g. 300 → 30) the switch wraps past 0°. Tap a ring to identify it. Drag the outer degree scale (or the centre), or use the slider, to see what's on at any angle.</p>
+    <p class="hint">0° is top dead centre, angles run clockwise. If the end angle is smaller than the start (e.g. 300 → 30) the switch wraps past 0°. Tap a ring to identify it. <b>Leadtime</b> turns a PLS on early by that many ms at the current SPM (e.g. 500 ms at 20 SPM = 60° early) and shows as a glowing zone before the ring. Drag the outer degree scale (or the centre), or use the slider, to see what's on at any angle.</p>
   </section>
 </main>
 
@@ -173,6 +209,8 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
 const groupById=id=>state.groups.find(g=>g.id===id);
 function findItem(id){for(const g of state.groups){const it=g.items.find(i=>i.id===id);if(it)return {g,it};}return null;}
 if(state.active!==ALL&&!groupById(state.active))state.active=state.groups[0]?.id??ALL;
+const clampSpm=v=>Math.max(5,Math.min(50,Math.round(+v||20)));
+state.spm=clampSpm(state.spm);
 
 /* ---------- angle math ---------- */
 const norm=a=>((a%360)+360)%360;
@@ -182,7 +220,24 @@ function span(it){
   if(sp===0&&(+it.start||0)!==(+it.end||0))sp=360; // e.g. 0 → 360 = always on
   return sp;
 }
-function isOn(it,a){const sp=span(it);return sp>0&&((norm(a)-norm(+it.start||0)+360)%360)<sp;}
+/* leadtime: ms before the on-angle, converted to degrees at the current SPM.
+   One stroke = 360° in 60000/SPM ms  →  deg = ms × SPM × 360 / 60000 */
+const degPerMs=()=>state.spm*360/60000;
+function leadOf(it){
+  const f=findItem(it.id);if(!f||!f.g.leadOn)return 0;
+  const sp=span(it);if(sp<=0)return 0;
+  return Math.min((+it.lead||0)*degPerMs(),360-sp); // can't be on for more than a full turn
+}
+function isOn(it,a){
+  const sp=span(it);if(sp<=0)return false;
+  const ld=leadOf(it);
+  return ((norm(a)-norm((+it.start||0)-ld)+360)%360)<sp+ld;
+}
+function inLead(it,a){ // on only because of leadtime
+  const ld=leadOf(it);
+  return ld>0&&isOn(it,a)&&((norm(a)-norm((+it.start||0)-ld)+360)%360)<ld;
+}
+const fmtDeg=d=>(Math.round(d*10)/10)+'°';
 const C=200;
 function pt(r,a){const t=a*Math.PI/180;return [C+r*Math.sin(t),C-r*Math.cos(t)];}
 function arcD(r,s,sp){
@@ -205,7 +260,7 @@ function drawDial(){
   const n=lanes.length;
   const laneW=n?Math.min(26,(R_OUT-R_IN)/n):26;
   lastLanes=lanes;lastLaneW=laneW;
-  let out='';
+  let out='',defs='<filter id="leadBlur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3"/></filter>';
   // dial face + ticks
   out+=`<circle cx="${C}" cy="${C}" r="${R_OUT+10}" fill="none" stroke="var(--line)"/>`;
   for(let d=0;d<360;d+=5){
@@ -224,6 +279,20 @@ function drawDial(){
     prevG=L.gi;
     out+=`<circle cx="${C}" cy="${C}" r="${r}" fill="none" stroke="var(--track)" stroke-width="${w}"/>`;
     const on=isOn(it,a),sel=it.id===selectedId;
+    const ld=leadOf(it);
+    if(ld>0){ // leadtime zone: soft pulsing glow + sparkles flowing toward the on-angle
+      const d=arcD(r,s-ld,ld),now=performance.now(),lit=inLead(it,a);
+      const pulse=`animation-delay:-${((now%1800)/1000).toFixed(2)}s`,flow=`animation-delay:-${((now%1000)/1000).toFixed(2)}s`;
+      out+=`<g pointer-events="none" class="lead-zone${lit?' lit':''}">`
+        +`<path class="lead-glow" style="${pulse}" d="${d}" fill="none" stroke="${it.color}" stroke-width="${w*1.25}" filter="url(#leadBlur)"/>`
+        +`<path d="${d}" fill="none" stroke="url(#leadFade-${it.id})" stroke-width="${w*.8}"/>`
+        +`<path class="lead-spark" style="${flow}" d="${d}" fill="none" stroke="#fff" stroke-width="${Math.max(1.6,w*.22)}" stroke-linecap="round" stroke-dasharray="0.01 9"/>`
+        +`<path class="lead-spark b" style="${flow}" d="${d}" fill="none" stroke="#fff" stroke-width="${Math.max(1,w*.12)}" stroke-linecap="round" stroke-dasharray="0.01 6.5"/>`
+        +`</g>`;
+      // gradient fading in from the lead start to full colour at the on-angle
+      const [gx1,gy1]=pt(r,s-ld),[gx2,gy2]=pt(r,s);
+      defs+=`<linearGradient id="leadFade-${it.id}" gradientUnits="userSpaceOnUse" x1="${gx1}" y1="${gy1}" x2="${gx2}" y2="${gy2}"><stop offset="0" stop-color="${it.color}" stop-opacity=".05"/><stop offset="1" stop-color="${it.color}" stop-opacity=".75"/></linearGradient>`;
+    }
     if(sp>0){
       if(sel)out+=`<path d="${arcD(r,s,sp)}" fill="none" stroke="var(--ink)" stroke-width="${w+4}"/>`;
       out+=`<path data-id="${it.id}" d="${arcD(r,s,sp)}" fill="none" stroke="${it.color}" stroke-width="${w}" opacity="${on||sel?1:.5}"/>`;
@@ -245,23 +314,29 @@ function drawDial(){
   out+=`<circle cx="${px2}" cy="${py2}" r="7" fill="var(--accent)" stroke="var(--card)" stroke-width="2" pointer-events="none"/>`;
   // centre read-out
   out+=`<text class="big" x="${C}" y="${C-(selF?8:0)}">${a}°</text>`;
-  if(selF)out+=`<text class="sel" x="${C}" y="${C+18}">${esc(trim(selF.it.name||'Unnamed',12))}</text><text x="${C}" y="${C+31}">${+selF.it.start||0}°→${+selF.it.end||0}°</text>`;
+  if(selF){
+    out+=`<text class="sel" x="${C}" y="${C+18}">${esc(trim(selF.it.name||'Unnamed',12))}</text><text x="${C}" y="${C+31}">${+selF.it.start||0}°→${+selF.it.end||0}°</text>`;
+    const sl=leadOf(selF.it);
+    if(sl>0)out+=`<text class="leadtxt" x="${C}" y="${C+44}">lead ${fmtDeg(sl)}</text>`;
+  }
   if(!n)out+=`<text x="${C}" y="${C+60}">No visible PLS</text>`;
-  $('#dial').innerHTML=out;
+  $('#dial').innerHTML=`<defs>${defs}</defs>`+out;
   drawActive(lanes);
   markRowsOn();
 }
 const trim=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s;
 function drawActive(lanes){
   const on=lanes.filter(L=>isOn(L.it,state.angle));
-  $('#activeAt').innerHTML=`<span>ON at ${state.angle}°:</span>`+(on.length?on.map(L=>`<span class="chip${L.it.id===selectedId?' sel':''}" style="--c:${L.it.color}"><span class="dot"></span>${esc(L.it.name||'Unnamed')}</span>`).join(''):'<span>nothing</span>');
+  $('#activeAt').innerHTML=`<span>ON at ${state.angle}°:</span>`+(on.length?on.map(L=>{const lead=inLead(L.it,state.angle);return `<span class="chip${L.it.id===selectedId?' sel':''}${lead?' lead':''}" style="--c:${L.it.color}"><span class="dot"></span>${esc(L.it.name||'Unnamed')}${lead?'<span class="tag">LEAD</span>':''}</span>`;}).join(''):'<span>nothing</span>');
 }
 function markRowsOn(){
   document.querySelectorAll('.row').forEach(row=>{
     const f=findItem(row.dataset.id);if(!f)return;
-    const on=isOn(f.it,state.angle);
+    const on=isOn(f.it,state.angle),lead=on&&inLead(f.it,state.angle);
     row.classList.toggle('on',on);
-    row.querySelector('.state').textContent=on?'ON':'OFF';
+    const st=row.querySelector('.state');st.textContent=lead?'LEAD':on?'ON':'OFF';st.classList.toggle('lead',lead);
+    const ld=row.querySelector('.leaddeg');
+    if(ld){const deg=(+f.it.lead||0)*degPerMs();ld.textContent=deg?`= ${fmtDeg(Math.min(deg,360))} early`:'';}
   });
 }
 
@@ -296,15 +371,24 @@ $('#angle').addEventListener('change',save);
 $('#minus').onclick=()=>{stopPlay();setAngle(state.angle-1);save();};
 $('#plus').onclick=()=>{stopPlay();setAngle(state.angle+1);save();};
 
-/* play: sweep like a running press (~1 stroke / 6 s) */
+/* play: sweep like a running press at the chosen SPM */
 let playing=false,last=0,acc=0;
 function tick(t){
   if(!playing)return;
-  if(last){acc+=(t-last)*0.06;const whole=Math.floor(acc);if(whole){acc-=whole;setAngle(state.angle+whole);}}
+  if(last){acc+=(t-last)*degPerMs();const whole=Math.floor(acc);if(whole){acc-=whole;setAngle(state.angle+whole);}}
   last=t;requestAnimationFrame(tick);
 }
 function stopPlay(){if(playing){playing=false;$('#play').textContent='▶';save();}}
 $('#play').onclick=()=>{if(playing){stopPlay();return;}playing=true;last=0;acc=0;$('#play').textContent='❚❚';requestAnimationFrame(tick);};
+
+function setSpm(v,fromNum){
+  state.spm=clampSpm(v);
+  $('#spm').value=state.spm;if(!fromNum)$('#spmNum').value=state.spm;
+  save();drawDial();
+}
+$('#spm').addEventListener('input',e=>setSpm(e.target.value));
+$('#spmNum').addEventListener('input',e=>{const v=parseFloat(e.target.value);if(!isNaN(v)&&v>=5&&v<=50)setSpm(v,true);});
+$('#spmNum').addEventListener('change',e=>setSpm(e.target.value));
 
 function select(id,scroll){
   selectedId=id;
@@ -401,12 +485,13 @@ const ICON_EYE='<svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6
 const ICON_EYE_OFF='<svg viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
 const ICON_DEL='<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
 
-function rowHTML(it){
-  return `<div class="row${it.visible?'':' off-vis'}${it.id===selectedId?' selected':''}" data-id="${it.id}" style="--c:${it.color}">
+function rowHTML(it,g){
+  return `<div class="row${it.visible?'':' off-vis'}${it.id===selectedId?' selected':''}${g.leadOn?' has-lead':''}" data-id="${it.id}" style="--c:${it.color}">
     <div class="c"><input type="color" value="${it.color}" data-f="color" aria-label="Colour"></div>
     <label class="n">Name<input type="text" value="${esc(it.name)}" data-f="name" placeholder="PLS name" enterkeyhint="done"></label>
     <label class="s">Start °<input type="number" inputmode="numeric" min="0" max="360" step="1" value="${it.start}" data-f="start"></label>
     <label class="e">End °<input type="number" inputmode="numeric" min="0" max="360" step="1" value="${it.end}" data-f="end"></label>
+    ${g.leadOn?`<label class="l">Lead ms<span class="lead-wrap"><input type="number" inputmode="numeric" min="0" max="10000" step="10" value="${+it.lead||0}" data-f="lead"><span class="leaddeg"></span></span></label>`:''}
     <div class="x"><span class="state">OFF</span><span class="len">${span(it)}°</span></div>
     <button class="icon v" data-act="vis" aria-pressed="${it.visible}" title="Show / hide on dial">${it.visible?ICON_EYE:ICON_EYE_OFF}</button>
     <button class="icon d" data-act="del" title="Delete">${ICON_DEL}</button>
@@ -416,12 +501,12 @@ function drawList(){
   const head=$('#listHead'),rows=$('#rows');
   if(state.active===ALL){
     head.innerHTML=`<h2>Everything</h2>`;
-    rows.innerHTML=state.groups.map(g=>`<div class="group-title">${esc(g.name||'Untitled')} · ${g.items.length}</div>`+(g.items.length?g.items.map(rowHTML).join(''):'<div class="empty">No PLS in this tab.</div>')).join('')||'<div class="empty">No tabs yet.</div>';
+    rows.innerHTML=state.groups.map(g=>`<div class="group-title">${esc(g.name||'Untitled')} · ${g.items.length}</div>`+(g.items.length?g.items.map(it=>rowHTML(it,g)).join(''):'<div class="empty">No PLS in this tab.</div>')).join('')||'<div class="empty">No tabs yet.</div>';
     $('#addBtn').hidden=true;
   }else{
     const g=groupById(state.active);
-    head.innerHTML=`<input id="groupName" value="${esc(g.name)}" aria-label="Tab name" placeholder="Tab name"><button class="danger-link" id="delGroup">Delete tab</button>`;
-    rows.innerHTML=g.items.length?g.items.map(rowHTML).join(''):'<div class="empty">No PLS yet — add one below.</div>';
+    head.innerHTML=`<input id="groupName" value="${esc(g.name)}" aria-label="Tab name" placeholder="Tab name"><button class="lead-btn" id="leadBtn" aria-pressed="${!!g.leadOn}" title="Turn PLS on early by a time in ms">Leadtime</button><button class="danger-link" id="delGroup">Delete tab</button>`;
+    rows.innerHTML=g.items.length?g.items.map(it=>rowHTML(it,g)).join(''):'<div class="empty">No PLS yet — add one below.</div>';
     $('#addBtn').hidden=false;
   }
 }
@@ -430,6 +515,7 @@ $('#listHead').addEventListener('input',e=>{
   groupById(state.active).name=e.target.value;save();drawTabs();
 });
 $('#listHead').addEventListener('click',async e=>{
+  if(e.target.id==='leadBtn'){const g=groupById(state.active);g.leadOn=!g.leadOn;save();drawList();drawDial();return;}
   if(e.target.id!=='delGroup')return;
   const g=groupById(state.active);
   if(!await ask(`Delete the "${g.name||'Untitled'}" tab and its ${g.items.length} PLS?`,'Delete',true))return;
@@ -442,6 +528,7 @@ $('#rows').addEventListener('input',e=>{
   const field=e.target.dataset.f,it=f.it;
   if(field==='name')it.name=e.target.value;
   else if(field==='color'){it.color=e.target.value;row.style.setProperty('--c',it.color);}
+  else if(field==='lead'){const v=parseFloat(e.target.value);if(isNaN(v))return;it.lead=Math.max(0,Math.min(10000,Math.round(v)));}
   else{const v=parseFloat(e.target.value);if(isNaN(v))return;it[field]=Math.max(0,Math.min(360,Math.round(v)));}
   row.querySelector('.len').textContent=span(it)+'°';
   save();drawDial();
@@ -449,7 +536,7 @@ $('#rows').addEventListener('input',e=>{
 $('#rows').addEventListener('change',e=>{ // tidy up out-of-range numbers when leaving the field
   const row=e.target.closest('.row');if(!row)return;
   const f=findItem(row.dataset.id);const field=e.target.dataset.f;
-  if(f&&(field==='start'||field==='end'))e.target.value=f.it[field];
+  if(f&&(field==='start'||field==='end'||field==='lead'))e.target.value=+f.it[field]||0;
 });
 $('#rows').addEventListener('focusin',e=>{const row=e.target.closest('.row');if(row&&row.dataset.id!==selectedId)select(row.dataset.id,false);});
 $('#rows').addEventListener('click',e=>{
@@ -471,7 +558,7 @@ $('#addBtn').onclick=()=>{
 
 /* ---------- import / export ---------- */
 $('#exportBtn').onclick=()=>{
-  const blob=new Blob([JSON.stringify({groups:state.groups},null,2)],{type:'application/json'});
+  const blob=new Blob([JSON.stringify({groups:state.groups,spm:state.spm},null,2)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);
   a.download=`pls-timing-${new Date().toISOString().slice(0,10)}.json`;a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
@@ -482,13 +569,14 @@ $('#importFile').onchange=async e=>{
   try{
     const data=JSON.parse(await file.text());
     if(!Array.isArray(data.groups))throw 0;
-    data.groups.forEach(g=>{g.id=g.id||uid();g.name=String(g.name||'Group');g.items=(g.items||[]).map((it,i)=>({id:it.id||uid(),name:String(it.name||''),start:+it.start||0,end:+it.end||0,visible:it.visible!==false,color:it.color||PALETTE[i%PALETTE.length]}));});
+    data.groups.forEach(g=>{g.id=g.id||uid();g.name=String(g.name||'Group');g.leadOn=!!g.leadOn;g.items=(g.items||[]).map((it,i)=>({id:it.id||uid(),name:String(it.name||''),start:+it.start||0,end:+it.end||0,lead:+it.lead||0,visible:it.visible!==false,color:it.color||PALETTE[i%PALETTE.length]}));});
+    if(data.spm)state.spm=clampSpm(data.spm);
     if(!await ask(`Replace current data with ${data.groups.length} tab(s) from "${file.name}"?`,'Replace',true))return;
     state.groups=data.groups;state.active=state.groups[0]?.id??ALL;selectedId=null;save();renderAll();
   }catch(err){ask('That file does not look like a PLS Timing export.','OK',false,false);}
 };
 
-function renderAll(){drawTabs();drawList();$('#angle').value=state.angle;drawDial();}
+function renderAll(){drawTabs();drawList();$('#angle').value=state.angle;$('#spm').value=state.spm;$('#spmNum').value=state.spm;drawDial();}
 renderAll();
 </script>
 </body>
