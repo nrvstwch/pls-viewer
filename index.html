@@ -71,7 +71,12 @@ main{display:grid;gap:12px;padding:0 16px 24px}
 @keyframes leadFlow{from{stroke-dashoffset:0}to{stroke-dashoffset:-9.01}}
 .lead-spark.b{animation-name:leadFlowB}
 @keyframes leadFlowB{from{stroke-dashoffset:0}to{stroke-dashoffset:-6.51}}
-@media (prefers-reduced-motion:reduce){.lead-glow,.lead-spark{animation:none}}
+.off-glow{animation:offPulse 2.2s ease-in-out infinite;opacity:.5}
+.off-zone.lit .off-glow{animation-duration:1.1s}
+.off-spark{animation:offFlow 1.3s linear infinite;opacity:.55}
+@keyframes offPulse{0%,100%{opacity:.35}50%{opacity:.85}}
+@keyframes offFlow{from{stroke-dashoffset:0}to{stroke-dashoffset:8.01}} /* positive = drifts backward */
+@media (prefers-reduced-motion:reduce){.lead-glow,.lead-spark,.off-glow,.off-spark{animation:none}}
 .scrub{display:flex;align-items:center;gap:8px;margin-top:6px}
 .scrub input[type=range]{flex:1;accent-color:var(--accent)}
 .step{width:38px;height:36px;border:1px solid var(--line);background:var(--input);border-radius:8px}
@@ -100,15 +105,17 @@ main{display:grid;gap:12px;padding:0 16px 24px}
 @media (min-width:560px){
   .row{grid-template-columns:22px 30px minmax(120px,1fr) 78px 78px 64px 40px 40px;grid-template-areas:"g c n s e x v d"}
 }
-.row.has-lead{grid-template-areas:"g c n n v d" "g c s e x x" "g c l l l l"}
+/* with leadtime on, the On/Off lead fields sit on their own line under Start/End */
+.row.has-lead{grid-template-areas:"g c n n v d" "g c s e x x" "g c l m . ."}
 @media (min-width:560px){
-  .row.has-lead{grid-template-columns:22px 30px minmax(110px,1fr) 70px 70px 120px 64px 40px 40px;grid-template-areas:"g c n s e l x v d"}
+  .row.has-lead{grid-template-areas:"g c n s e x v d" "g c . l m . . ."}
 }
-.l{grid-area:l}
-.lead-wrap{display:flex;align-items:center;gap:8px}
-.lead-wrap input{max-width:110px}
-.leaddeg{font-size:12px;color:var(--lead);font-weight:600;white-space:nowrap}
-@media (min-width:560px){ .lead-wrap{flex-direction:column;align-items:stretch;gap:1px} .leaddeg{font-size:10.5px} }
+.l{grid-area:l}.m{grid-area:m}
+.lead-wrap{display:flex;flex-direction:column;align-items:stretch;gap:1px}
+.leaddeg{font-size:10.5px;color:var(--lead);font-weight:600;white-space:nowrap;min-height:13px}
+.leaddeg.off{color:var(--muted)}
+.row.has-lead .m input{border-color:color-mix(in srgb,var(--ink) 30%,var(--line))}
+.x .state.offlead{background:#2a2333;color:#c4b5fd;box-shadow:inset 0 0 0 1px var(--lead)}
 .row.has-lead .l input{border-color:color-mix(in srgb,var(--lead) 45%,var(--line))}
 .x .state.lead{background:var(--lead)!important;color:#fff}
 .lead-btn{border:1px solid var(--line);background:var(--input);border-radius:999px;padding:5px 11px;font-size:13px;flex:none}
@@ -234,14 +241,31 @@ function leadOf(it){
   const sp=span(it);if(sp<=0)return 0;
   return Math.min((+it.lead||0)*degPerMs(),360-sp); // can't be on for more than a full turn
 }
+function offLeadOf(it){ // turns OFF this many degrees before the end angle
+  const f=findItem(it.id);if(!f||!f.g.leadOn)return 0;
+  const sp=span(it);if(sp<=0)return 0;
+  return Math.min((+it.leadOff||0)*degPerMs(),sp+leadOf(it)); // can't cut more than the whole on-time
+}
+// position of angle a measured from where the PLS actually turns on (start − on-lead)
+const posFromOn=(it,a)=>(norm(a)-norm((+it.start||0)-leadOf(it))+360)%360;
 function isOn(it,a){
   const sp=span(it);if(sp<=0)return false;
-  const ld=leadOf(it);
-  return ((norm(a)-norm((+it.start||0)-ld)+360)%360)<sp+ld;
+  return posFromOn(it,a)<sp+leadOf(it)-offLeadOf(it);
 }
-function inLead(it,a){ // on only because of leadtime
+function inLead(it,a){ // on only because of on-leadtime
   const ld=leadOf(it);
-  return ld>0&&isOn(it,a)&&((norm(a)-norm((+it.start||0)-ld)+360)%360)<ld;
+  return ld>0&&isOn(it,a)&&posFromOn(it,a)<ld;
+}
+function inOffLead(it,a){ // would be on, but off-leadtime has already turned it off
+  const off=offLeadOf(it);if(off<=0)return false;
+  const full=span(it)+leadOf(it),p=posFromOn(it,a);
+  return p>=full-off&&p<full;
+}
+// darker version of a colour (for the negated off-lead zone)
+function shade(hex,f){
+  const n=parseInt(hex.slice(1),16);if(isNaN(n))return '#222';
+  const c=[n>>16,(n>>8)&255,n&255].map(v=>Math.round(v*(1-f)));
+  return '#'+c.map(v=>v.toString(16).padStart(2,'0')).join('');
 }
 const fmtDeg=d=>(Math.round(d*10)/10)+'°';
 const C=200;
@@ -305,6 +329,19 @@ function drawDial(){
     }else{
       const [x,y]=pt(r,s);out+=`<circle data-id="${it.id}" cx="${x}" cy="${y}" r="${w/3}" fill="${it.color}"/>`;
     }
+    const off=offLeadOf(it);
+    if(off>0){ // off-lead zone: the end of the arc is negated — dark pulsing shade, sparkles drifting backward
+      const e=s+sp,d=arcD(r,e-off,off),now=performance.now(),lit=inOffLead(it,a),dark=shade(it.color,.62);
+      const pulse=`animation-delay:-${((now%1800)/1000).toFixed(2)}s`,flow=`animation-delay:-${((now%1300)/1000).toFixed(2)}s`;
+      out+=`<g pointer-events="none" class="off-zone${lit?' lit':''}">`
+        +`<path class="off-glow" style="${pulse}" d="${d}" fill="none" stroke="${dark}" stroke-width="${w*1.3}" filter="url(#leadBlur)"/>`
+        +`<path d="${d}" fill="none" stroke="url(#offFade-${it.id})" stroke-width="${w}"/>`
+        +`<path class="off-spark" style="${flow}" d="${d}" fill="none" stroke="${it.color}" stroke-width="${Math.max(1.4,w*.18)}" stroke-linecap="round" stroke-dasharray="0.01 8"/>`
+        +`</g>`;
+      // darkening deepens toward the end angle
+      const [gx1,gy1]=pt(r,e-off),[gx2,gy2]=pt(r,e);
+      defs+=`<linearGradient id="offFade-${it.id}" gradientUnits="userSpaceOnUse" x1="${gx1}" y1="${gy1}" x2="${gx2}" y2="${gy2}"><stop offset="0" stop-color="${dark}" stop-opacity=".55"/><stop offset="1" stop-color="${dark}" stop-opacity=".92"/></linearGradient>`;
+    }
   });
   // selected start/end guide lines
   const selF=selectedId&&findItem(selectedId);
@@ -322,8 +359,9 @@ function drawDial(){
   out+=`<text class="big" x="${C}" y="${C-(selF?8:0)}">${a}°</text>`;
   if(selF){
     out+=`<text class="sel" x="${C}" y="${C+18}">${esc(trim(selF.it.name||'Unnamed',12))}</text><text x="${C}" y="${C+31}">${+selF.it.start||0}°→${+selF.it.end||0}°</text>`;
-    const sl=leadOf(selF.it);
-    if(sl>0)out+=`<text class="leadtxt" x="${C}" y="${C+44}">lead ${fmtDeg(sl)}</text>`;
+    const sl=leadOf(selF.it),so=offLeadOf(selF.it);
+    const parts=[sl>0?`on −${fmtDeg(sl)}`:'',so>0?`off −${fmtDeg(so)}`:''].filter(Boolean);
+    if(parts.length)out+=`<text class="leadtxt" x="${C}" y="${C+44}">${parts.join(' · ')}</text>`;
   }
   if(!n)out+=`<text x="${C}" y="${C+60}">No visible PLS</text>`;
   $('#dial').innerHTML=`<defs>${defs}</defs>`+out;
@@ -338,11 +376,15 @@ function drawActive(lanes){
 function markRowsOn(){
   document.querySelectorAll('.row').forEach(row=>{
     const f=findItem(row.dataset.id);if(!f)return;
-    const on=isOn(f.it,state.angle),lead=on&&inLead(f.it,state.angle);
+    const on=isOn(f.it,state.angle),lead=on&&inLead(f.it,state.angle),cut=!on&&inOffLead(f.it,state.angle);
     row.classList.toggle('on',on);
-    const st=row.querySelector('.state');st.textContent=lead?'LEAD':on?'ON':'OFF';st.classList.toggle('lead',lead);
-    const ld=row.querySelector('.leaddeg');
-    if(ld){const deg=(+f.it.lead||0)*degPerMs();ld.textContent=deg?`= ${fmtDeg(Math.min(deg,360))} early`:'';}
+    const st=row.querySelector('.state');st.textContent=lead?'LEAD':on?'ON':'OFF';
+    st.classList.toggle('lead',lead);st.classList.toggle('offlead',cut);
+    st.title=cut?'Turned off early by off leadtime':'';
+    row.querySelectorAll('.leaddeg').forEach(el=>{
+      const deg=(+f.it[el.dataset.k]||0)*degPerMs();
+      el.textContent=deg?`= ${fmtDeg(Math.min(deg,360))} early`:'';
+    });
   });
 }
 
@@ -528,7 +570,8 @@ function rowHTML(it,g){
     <label class="n">Name<input type="text" value="${esc(it.name)}" data-f="name" placeholder="PLS name" enterkeyhint="done"></label>
     <label class="s">Start °<input type="number" inputmode="numeric" min="0" max="360" step="1" value="${it.start}" data-f="start"></label>
     <label class="e">End °<input type="number" inputmode="numeric" min="0" max="360" step="1" value="${it.end}" data-f="end"></label>
-    ${g.leadOn?`<label class="l">Lead ms<span class="lead-wrap"><input type="number" inputmode="numeric" min="0" max="10000" step="10" value="${+it.lead||0}" data-f="lead"><span class="leaddeg"></span></span></label>`:''}
+    ${g.leadOn?`<label class="l">On lead ms<span class="lead-wrap"><input type="number" inputmode="numeric" min="0" max="10000" step="10" value="${+it.lead||0}" data-f="lead"><span class="leaddeg" data-k="lead"></span></span></label>
+    <label class="m">Off lead ms<span class="lead-wrap"><input type="number" inputmode="numeric" min="0" max="10000" step="10" value="${+it.leadOff||0}" data-f="leadOff"><span class="leaddeg off" data-k="leadOff"></span></span></label>`:''}
     <div class="x"><span class="state">OFF</span><span class="len">${span(it)}°</span></div>
     <button class="icon v" data-act="vis" aria-pressed="${it.visible}" title="Show / hide on dial">${it.visible?ICON_EYE:ICON_EYE_OFF}</button>
     <button class="icon d" data-act="del" title="Delete">${ICON_DEL}</button>
@@ -565,7 +608,7 @@ $('#rows').addEventListener('input',e=>{
   const field=e.target.dataset.f,it=f.it;
   if(field==='name')it.name=e.target.value;
   else if(field==='color'){it.color=e.target.value;row.style.setProperty('--c',it.color);}
-  else if(field==='lead'){const v=parseFloat(e.target.value);if(isNaN(v))return;it.lead=Math.max(0,Math.min(10000,Math.round(v)));}
+  else if(field==='lead'||field==='leadOff'){const v=parseFloat(e.target.value);if(isNaN(v))return;it[field]=Math.max(0,Math.min(10000,Math.round(v)));}
   else{const v=parseFloat(e.target.value);if(isNaN(v))return;it[field]=Math.max(0,Math.min(360,Math.round(v)));}
   row.querySelector('.len').textContent=span(it)+'°';
   save();drawDial();
@@ -573,7 +616,7 @@ $('#rows').addEventListener('input',e=>{
 $('#rows').addEventListener('change',e=>{ // tidy up out-of-range numbers when leaving the field
   const row=e.target.closest('.row');if(!row)return;
   const f=findItem(row.dataset.id);const field=e.target.dataset.f;
-  if(f&&(field==='start'||field==='end'||field==='lead'))e.target.value=+f.it[field]||0;
+  if(f&&(field==='start'||field==='end'||field==='lead'||field==='leadOff'))e.target.value=+f.it[field]||0;
 });
 $('#rows').addEventListener('focusin',e=>{const row=e.target.closest('.row');if(row&&row.dataset.id!==selectedId)select(row.dataset.id,false);});
 $('#rows').addEventListener('click',e=>{
@@ -645,7 +688,7 @@ $('#importFile').onchange=async e=>{
   try{
     const data=JSON.parse(await file.text());
     if(!Array.isArray(data.groups))throw 0;
-    data.groups.forEach(g=>{g.id=g.id||uid();g.name=String(g.name||'Group');g.leadOn=!!g.leadOn;g.items=(g.items||[]).map((it,i)=>({id:it.id||uid(),name:String(it.name||''),start:+it.start||0,end:+it.end||0,lead:+it.lead||0,visible:it.visible!==false,color:it.color||PALETTE[i%PALETTE.length]}));});
+    data.groups.forEach(g=>{g.id=g.id||uid();g.name=String(g.name||'Group');g.leadOn=!!g.leadOn;g.items=(g.items||[]).map((it,i)=>({id:it.id||uid(),name:String(it.name||''),start:+it.start||0,end:+it.end||0,lead:+it.lead||0,leadOff:+it.leadOff||0,visible:it.visible!==false,color:it.color||PALETTE[i%PALETTE.length]}));});
     if(data.spm)state.spm=clampSpm(data.spm);
     if(!await ask(`Replace current data with ${data.groups.length} tab(s) from "${file.name}"?`,'Replace',true))return;
     state.groups=data.groups;state.active=state.groups[0]?.id??ALL;selectedId=null;save();renderAll();
