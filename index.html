@@ -31,12 +31,25 @@ header h1 small{color:var(--muted);font-weight:400;font-size:13px;margin-left:6p
 @media (max-width:480px){ header h1 small{display:none} }
 .ghost{background:none;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px}
 
-nav{display:flex;gap:6px;overflow-x:auto;padding:6px 16px 10px;scrollbar-width:none}
-nav::-webkit-scrollbar{display:none}
-.tab{flex:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 14px;white-space:nowrap}
+nav{display:flex;flex-wrap:wrap;gap:6px;padding:6px 16px 10px}
+.tab{flex:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 14px;white-space:nowrap;
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .tab[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
 .tab.all{font-weight:600}
-.tab.add{color:var(--muted)}
+.tab.grp{touch-action:none}
+.tab.add{color:var(--muted);border-style:dashed}
+.tab .pen{margin-left:7px;font-size:12px;opacity:.85}
+.tab.dragging{position:relative;z-index:5;opacity:.9;box-shadow:0 6px 18px rgba(0,0,0,.25);cursor:grabbing}
+.tab-edit{border:2px solid var(--accent);background:var(--input);border-radius:999px;padding:6px 13px;outline:none;min-width:80px;max-width:60vw}
+.tab-hint{width:100%;font-size:11px;color:var(--muted);margin:2px 4px 0}
+
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:18px;max-width:min(360px,calc(100vw - 32px))}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog p{margin:0 0 16px}
+dialog menu{display:flex;justify-content:flex-end;gap:8px;margin:0;padding:0}
+dialog button{border:1px solid var(--line);background:var(--input);border-radius:8px;padding:8px 14px}
+dialog button[value="ok"]{background:var(--accent);border-color:var(--accent);color:#fff}
+dialog.danger button[value="ok"]{background:var(--danger);border-color:var(--danger)}
 
 main{display:grid;gap:12px;padding:0 16px 24px}
 @media (min-width:900px){ main{grid-template-columns:minmax(380px,1fr) minmax(420px,1fr);align-items:start}
@@ -101,6 +114,13 @@ main{display:grid;gap:12px;padding:0 16px 24px}
 </header>
 
 <nav id="tabs" role="tablist"></nav>
+
+<dialog id="askDlg">
+  <form method="dialog">
+    <p id="askMsg"></p>
+    <menu><button value="cancel" id="askCancel">Cancel</button><button value="ok" id="askOk">OK</button></menu>
+  </form>
+</dialog>
 
 <main>
   <section class="card chart-card">
@@ -282,23 +302,88 @@ function select(id,scroll){
   drawDial();
 }
 
-/* ---------- tabs ---------- */
-function drawTabs(){
-  const t=$('#tabs');
-  t.innerHTML=state.groups.map(g=>`<button class="tab" role="tab" data-g="${g.id}" aria-selected="${state.active===g.id}">${esc(g.name||'Untitled')}</button>`).join('')
-    +`<button class="tab all" role="tab" data-g="${ALL}" aria-selected="${state.active===ALL}">Everything</button>`
-    +`<button class="tab add" id="addGroup" title="Add a group tab">+ Tab</button>`;
+/* ---------- in-app confirm (browser pop-ups can be blocked) ---------- */
+function ask(msg,okLabel='OK',danger=false,cancel=true){
+  return new Promise(res=>{
+    const d=$('#askDlg');
+    $('#askMsg').textContent=msg;$('#askOk').textContent=okLabel;$('#askCancel').hidden=!cancel;
+    d.classList.toggle('danger',danger);d.returnValue='';
+    d.onclose=()=>res(d.returnValue==='ok');
+    d.showModal();
+  });
 }
-$('#tabs').addEventListener('click',e=>{
+
+/* ---------- tabs ---------- */
+const nav=$('#tabs');
+function drawTabs(){
+  nav.innerHTML=`<button class="tab all" role="tab" data-g="${ALL}" aria-selected="${state.active===ALL}">Everything</button>`
+    +state.groups.map(g=>{const sel=state.active===g.id;
+      return `<button class="tab grp" role="tab" data-g="${g.id}" aria-selected="${sel}" title="Tap again to rename · drag to reorder">${esc(g.name||'Untitled')}${sel?'<span class="pen" aria-hidden="true">✎</span>':''}</button>`;}).join('')
+    +`<button class="tab add" id="addGroup" title="Add a group tab">+ Tab</button>`
+    +(state.groups.length>1?`<div class="tab-hint">Tap the selected tab to rename it · drag tabs to reorder</div>`:'');
+}
+function editTab(id){
+  const btn=nav.querySelector(`.tab[data-g="${id}"]`),g=groupById(id);if(!btn||!g)return;
+  const inp=document.createElement('input');
+  inp.className='tab-edit';inp.value=g.name;inp.setAttribute('aria-label','Tab name');inp.enterKeyHint='done';
+  const fit=()=>inp.style.width=Math.max(80,Math.min(260,inp.value.length*9+34))+'px';fit();
+  btn.replaceWith(inp);inp.focus();inp.select();
+  let done=false;
+  const finish=keep=>{if(done)return;done=true;if(keep){g.name=inp.value.trim()||g.name||'Untitled';save();}renderAll();};
+  inp.addEventListener('input',fit);
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter')finish(true);else if(e.key==='Escape')finish(false);});
+  inp.addEventListener('blur',()=>finish(true));
+}
+let suppressClickUntil=0;
+nav.addEventListener('click',e=>{
+  if(Date.now()<suppressClickUntil)return;
   const b=e.target.closest('button');if(!b)return;
   if(b.id==='addGroup'){
-    const name=prompt('Name for the new tab (e.g. Tooling, Movement, System):','');
-    if(name===null)return;
-    const g={id:uid(),name:name.trim()||'New group',items:[]};
-    state.groups.push(g);state.active=g.id;save();renderAll();return;
+    let n=state.groups.length+1;while(state.groups.some(g=>g.name==='New tab '+n))n++;
+    const g={id:uid(),name:'New tab '+n,items:[]};
+    state.groups.push(g);state.active=g.id;save();renderAll();editTab(g.id);return;
   }
+  if(b.dataset.g===state.active&&b.dataset.g!==ALL){editTab(b.dataset.g);return;}
   state.active=b.dataset.g;save();renderAll();
 });
+
+/* drag to reorder group tabs (mouse or touch) */
+let drag=null;
+nav.addEventListener('pointerdown',e=>{
+  const b=e.target.closest('.tab.grp');if(!b||e.button>0)return;
+  drag={b,pid:e.pointerId,x0:e.clientX,y0:e.clientY,active:false};
+});
+nav.addEventListener('pointermove',e=>{
+  if(!drag||e.pointerId!==drag.pid)return;
+  if(!drag.active){
+    if(Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)<7)return;
+    const r=drag.b.getBoundingClientRect();
+    drag.gx=drag.x0-r.left;drag.gy=drag.y0-r.top;drag.active=true;
+    drag.b.classList.add('dragging');
+    try{nav.setPointerCapture(drag.pid);}catch(err){}
+  }
+  const b=drag.b,x=e.clientX,y=e.clientY;
+  b.style.transform='';
+  const over=[...nav.querySelectorAll('.tab.grp')].find(t=>{
+    if(t===b)return false;const r=t.getBoundingClientRect();
+    return x>=r.left&&x<=r.right&&y>=r.top-6&&y<=r.bottom+6;});
+  if(over){const r=over.getBoundingClientRect();nav.insertBefore(b,x<r.left+r.width/2?over:over.nextSibling);}
+  const n=b.getBoundingClientRect();
+  b.style.transform=`translate(${x-drag.gx-n.left}px,${y-drag.gy-n.top}px)`;
+});
+function endDrag(commit){
+  if(!drag)return;
+  const d=drag;drag=null;
+  if(!d.active)return;
+  suppressClickUntil=Date.now()+350;
+  if(commit){
+    const order=[...nav.querySelectorAll('.tab.grp')].map(t=>t.dataset.g);
+    state.groups.sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id));save();
+  }
+  renderAll();
+}
+nav.addEventListener('pointerup',()=>endDrag(true));
+nav.addEventListener('pointercancel',()=>endDrag(false));
 
 /* ---------- list ---------- */
 const ICON_EYE='<svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
@@ -333,10 +418,10 @@ $('#listHead').addEventListener('input',e=>{
   if(e.target.id!=='groupName')return;
   groupById(state.active).name=e.target.value;save();drawTabs();
 });
-$('#listHead').addEventListener('click',e=>{
+$('#listHead').addEventListener('click',async e=>{
   if(e.target.id!=='delGroup')return;
   const g=groupById(state.active);
-  if(!confirm(`Delete the "${g.name||'Untitled'}" tab and its ${g.items.length} PLS?`))return;
+  if(!await ask(`Delete the "${g.name||'Untitled'}" tab and its ${g.items.length} PLS?`,'Delete',true))return;
   state.groups=state.groups.filter(x=>x!==g);state.active=state.groups[0]?.id??ALL;save();renderAll();
 });
 
@@ -387,9 +472,9 @@ $('#importFile').onchange=async e=>{
     const data=JSON.parse(await file.text());
     if(!Array.isArray(data.groups))throw 0;
     data.groups.forEach(g=>{g.id=g.id||uid();g.name=String(g.name||'Group');g.items=(g.items||[]).map((it,i)=>({id:it.id||uid(),name:String(it.name||''),start:+it.start||0,end:+it.end||0,visible:it.visible!==false,color:it.color||PALETTE[i%PALETTE.length]}));});
-    if(!confirm(`Replace current data with ${data.groups.length} tab(s) from "${file.name}"?`))return;
+    if(!await ask(`Replace current data with ${data.groups.length} tab(s) from "${file.name}"?`,'Replace',true))return;
     state.groups=data.groups;state.active=state.groups[0]?.id??ALL;selectedId=null;save();renderAll();
-  }catch(err){alert('That file does not look like a PLS Timing export.');}
+  }catch(err){ask('That file does not look like a PLS Timing export.','OK',false,false);}
 };
 
 function renderAll(){drawTabs();drawList();$('#angle').value=state.angle;drawDial();}
