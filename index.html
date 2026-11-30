@@ -102,11 +102,13 @@ main{display:grid;gap:12px;padding:0 16px 24px}
 .chip.off{background:transparent;color:var(--muted);border-style:dashed;opacity:.6}
 .chip.off .dot{background:transparent;box-shadow:inset 0 0 0 2px var(--c)}
 /* ON: solid green fill + glowing dot */
-.chip.on{background:color-mix(in srgb,var(--on) 24%,var(--card));border-color:var(--on);font-weight:600}
+.chip.on{background:color-mix(in srgb,var(--on) 24%,var(--card));border-color:var(--on)}
+.chip{font-weight:600} /* same weight ON or OFF so chips never change width */
+.active-at .ang{min-width:4.2ch;text-align:right;font-variant-numeric:tabular-nums;font-weight:600;color:var(--ink)}
 .chip.on .dot{box-shadow:0 0 0 2px color-mix(in srgb,var(--c) 35%,transparent),0 0 6px var(--c)}
 /* SELECTED: blue ring set off by a gap, works on top of ON or OFF */
-.chip.sel{outline:2.5px solid var(--accent);outline-offset:2px;opacity:1}
-.chip.sel::before{content:"▸";color:var(--accent);font-weight:700;margin-right:-2px}
+.chip.sel{outline:2.5px solid var(--rail);outline-offset:2px;opacity:1}
+.chip.sel::before{content:"▸";color:var(--rail);font-weight:700;margin-right:-2px}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--c);flex:none}
 
 /* list */
@@ -140,7 +142,11 @@ main{display:grid;gap:12px;padding:0 16px 24px}
 .lead-btn{border:1px solid var(--line);background:var(--input);border-radius:999px;padding:5px 11px;font-size:13px;flex:none}
 .lead-btn[aria-pressed="true"]{background:var(--lead);border-color:var(--lead);color:#fff}
 .chip.on.lead{border-color:var(--lead);background:color-mix(in srgb,var(--lead) 22%,var(--card))}
-.chip .tag{font-size:10px;font-weight:700;color:var(--lead)}
+/* LEAD tag: identical box in every state so the chip width never changes */
+.chip .tag{font-size:10px;font-weight:700;line-height:14px;padding:0 4px;border-radius:4px;color:var(--lead)}
+.chip .tag.idle{visibility:hidden}
+.chip .tag.off-lead{background:#2a2333;color:#c4b5fd;box-shadow:inset 0 0 0 1px var(--lead)} /* matches the list's off-lead OFF badge */
+.chip.cut{opacity:.85;border-color:var(--lead)}
 .grip{grid-area:g;align-self:stretch;display:grid;place-items:center;cursor:grab;touch-action:none;color:var(--muted);
   border-radius:6px;margin:-4px 0 -4px -4px;user-select:none;-webkit-user-select:none}
 .grip svg{width:10px;height:16px;fill:currentColor}
@@ -396,7 +402,16 @@ function drawDial(){
 const trim=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s;
 function drawActive(lanes){
   // every PLS on the dial gets a chip; ON ones are lit (filled), the selected one gets an accent ring
-  $('#activeAt').innerHTML=`<span>ON at ${state.angle}°:</span>`+(lanes.length?lanes.map(L=>{const on=isOn(L.it,state.angle),lead=on&&inLead(L.it,state.angle),sel=L.it.id===selectedId;return `<span class="chip ${on?'on':'off'}${sel?' sel':''}${lead?' lead':''}" data-id="${L.it.id}" role="button" tabindex="0" aria-pressed="${sel}" style="--c:${L.it.color}" title="${on?(lead?'ON (lead)':'ON'):'OFF'}${sel?' · selected':''}"><span class="dot"></span>${esc(L.it.name||'Unnamed')}${lead?'<span class="tag">LEAD</span>':''}</span>`;}).join(''):'<span>nothing</span>');
+  // Chips keep a constant size as the angle changes so the pattern stays put:
+  // a PLS with any leadtime always reserves room for its LEAD tag (hidden when not in lead).
+  const a=state.angle;
+  $('#activeAt').innerHTML=`<span class="ang">${a}°</span>`+(lanes.length?lanes.map(L=>{
+    const it=L.it,on=isOn(it,a),lead=on&&inLead(it,a),cut=!on&&inOffLead(it,a),sel=it.id===selectedId;
+    const hasLead=leadOf(it)>0||offLeadOf(it)>0;
+    const tag=hasLead?`<span class="tag${lead?' on-lead':cut?' off-lead':' idle'}">LEAD</span>`:'';
+    const tip=lead?'ON (on lead)':on?'ON':cut?'OFF (off lead)':'OFF';
+    return `<span class="chip ${on?'on':'off'}${sel?' sel':''}${lead?' lead':''}${cut?' cut':''}" data-id="${it.id}" role="button" tabindex="0" aria-pressed="${sel}" style="--c:${it.color}" title="${tip}${sel?' · selected':''}"><span class="dot"></span>${esc(it.name||'Unnamed')}${tag}</span>`;
+  }).join(''):'<span>nothing</span>');
 }
 // tapping a chip selects that PLS (tap the selected one again to clear), same as tapping its ring
 function chipSelect(e){
